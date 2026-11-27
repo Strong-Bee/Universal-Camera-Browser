@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal Camera Browser · Pro</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Awesome -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui'],
+          },
+        }
+      }
+    }
+  </script>
+  <style>
+    .transition-smooth {
+      transition: all 0.2s ease-in-out;
+    }
+
+    .video-placeholder {
+      background: linear-gradient(145deg, #1e293b, #0f172a);
+    }
+
+    .card-shadow {
+      box-shadow: 0 20px 35px -8px rgba(0, 0, 0, 0.15),
+        0 10px 10px -5px rgba(0, 0, 0, 0.05);
+    }
+
+    @keyframes pulse-rec {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.4;
+      }
+    }
+
+    .recording-active {
+      animation: pulse-rec 1.2s infinite;
+      background-color: #dc2626 !important;
+      box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.25);
+    }
+
+    /* Custom scrollbar */
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 8px;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 8px;
+    }
+
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Blinking dot for REC */
+    @keyframes blink {
+
+      0%,
+      50%,
+      100% {
+        opacity: 1;
+      }
+
+      25%,
+      75% {
+        opacity: 0.3;
+      }
+    }
+
+    .rec-dot {
+      animation: blink 1.4s infinite;
+    }
+
+    /* Slide in animation for media items */
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px) scale(0.95);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .media-item {
+      animation: slideIn 0.3s ease-out;
+    }
+  </style>
+</head>
+
+<body
+  class="min-h-screen bg-gradient-to-br from-slate-100 via-slate-200 to-indigo-50 flex items-center justify-center p-3 sm:p-5 md:p-8 font-sans antialiased">
+
+  <!-- main card -->
+  <div
+    class="w-full max-w-5xl bg-white rounded-2xl card-shadow border border-slate-200 p-4 sm:p-6 md:p-8 transition-smooth">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between gap-3 mb-6 pb-5 border-b border-slate-200">
+      <div class="flex items-center gap-3">
+        <div
+          class="bg-gradient-to-br from-indigo-500 to-indigo-700 p-2.5 rounded-xl text-white shadow-lg shadow-indigo-500/30">
+          <i class="fas fa-camera text-lg sm:text-xl"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-slate-800 tracking-tight leading-tight">
+            Universal Camera <span class="text-indigo-600">Browser</span>
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-500 hidden sm:block">Capture photo & record video langsung dari
+            browser</p>
+        </div>
+      </div>
+      <!-- Status indicator -->
+      <div id="statusBadge"
+        class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium">
+        <span class="w-2 h-2 rounded-full bg-slate-400"></span>
+        <span id="statusText">Kamera Off</span>
+      </div>
+    </div>
+
+    <!-- Video preview -->
+    <div class="relative rounded-xl overflow-hidden mb-5 bg-slate-900 shadow-lg">
+      <video id="preview" autoplay muted playsinline
+        class="w-full h-auto aspect-video object-cover video-placeholder transition-smooth"></video>
+
+      <!-- REC indicator -->
+      <div id="recIndicator"
+        class="absolute top-3 left-3 bg-red-600 text-white text-xs font-bold px-3 py-1.5 rounded-full hidden items-center gap-2 shadow-lg">
+        <span class="w-2 h-2 rounded-full bg-white rec-dot"></span>
+        REC
+      </div>
+
+      <!-- Timer indicator -->
+      <div id="timerIndicator"
+        class="absolute top-3 right-3 bg-black/70 backdrop-blur-sm text-white text-xs font-mono font-semibold px-3 py-1.5 rounded-lg hidden items-center gap-1.5">
+        <i class="fas fa-clock text-[10px]"></i>
+        <span id="timerText">00:00</span>
+      </div>
+
+      <!-- Placeholder overlay when camera off -->
+      <div id="placeholderOverlay"
+        class="absolute inset-0 flex flex-col items-center justify-center text-slate-400 pointer-events-none">
+        <i class="fas fa-video-slash text-4xl sm:text-5xl mb-3 opacity-50"></i>
+        <p class="text-sm sm:text-base font-medium">Kamera belum aktif</p>
+        <p class="text-xs mt-1 opacity-70">Klik "Start" untuk memulai</p>
+      </div>
+    </div>
+
+    <!-- Main buttons -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 sm:gap-3 mb-4">
+      <button id="start"
+        class="transition-smooth bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 shadow-sm hover:shadow-md active:scale-[0.98] text-xs sm:text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+        <i class="fas fa-play"></i> <span class="hidden xs:inline sm:inline">Start</span>
+      </button>
+      <button id="capture" disabled
+        class="transition-smooth bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 shadow-sm hover:shadow-md active:scale-[0.98] text-xs sm:text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+        <i class="fas fa-camera"></i> <span class="hidden xs:inline sm:inline">Capture</span>
+      </button>
+      <button id="record" disabled
+        class="transition-smooth bg-rose-600 hover:bg-rose-700 text-white font-semibold py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 shadow-sm hover:shadow-md active:scale-[0.98] text-xs sm:text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+        <i class="fas fa-video"></i> <span class="hidden xs:inline sm:inline">Record</span>
+      </button>
+      <button id="stop-recording" disabled
+        class="transition-smooth bg-amber-500 hover:bg-amber-600 text-white font-semibold py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 shadow-sm hover:shadow-md active:scale-[0.98] text-xs sm:text-sm disabled:opacity-40 disabled:cursor-not-allowed">
+        <i class="fas fa-stop"></i> <span class="hidden xs:inline sm:inline">Stop Rec</span>
+      </button>
+      <button id="stop" disabled
+        class="transition-smooth bg-slate-600 hover:bg-slate-700 text-white font-semibold py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 shadow-sm hover:shadow-md active:scale-[0.98] text-xs sm:text-sm disabled:opacity-40 disabled:cursor-not-allowed col-span-2 sm:col-span-1">
+        <i class="fas fa-power-off"></i> <span class="hidden xs:inline sm:inline">Stop</span>
+      </button>
+    </div>
+
+    <!-- Auto controls -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-6">
+      <!-- Auto Capture Card -->
+      <div class="p-4 bg-gradient-to-br from-green-50 to-emerald-50 rounded-xl border border-green-200">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="bg-green-600 text-white p-1.5 rounded-lg">
+            <i class="fas fa-clock text-xs"></i>
+          </div>
+          <h3 class="text-sm font-bold text-slate-800">Auto Capture</h3>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-slate-200">
+            <input type="number" id="autoCaptureInterval" min="1" max="3600" value="5"
+              class="w-14 text-sm font-semibold text-slate-800 focus:outline-none bg-transparent text-center"
+              title="Interval (detik)">
+            <span class="text-xs text-slate-500 font-medium">detik</span>
+          </div>
+          <button id="startAutoCapture"
+            class="transition-smooth bg-green-600 hover:bg-green-700 text-white font-semibold py-1.5 px-3 rounded-lg text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">
+            <i class="fas fa-play text-[10px]"></i> Start
+          </button>
+          <button id="stopAutoCapture" disabled
+            class="transition-smooth bg-red-500 hover:bg-red-600 text-white font-semibold py-1.5 px-3 rounded-lg text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">
+            <i class="fas fa-stop text-[10px]"></i> Stop
+          </button>
+        </div>
+      </div>
+
+      <!-- Auto Record Card -->
+      <div class="p-4 bg-gradient-to-br from-purple-50 to-fuchsia-50 rounded-xl border border-purple-200">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="bg-purple-600 text-white p-1.5 rounded-lg">
+            <i class="fas fa-hourglass-half text-xs"></i>
+          </div>
+          <h3 class="text-sm font-bold text-slate-800">Auto Record</h3>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5 bg-white px-2 py-1.5 rounded-lg border border-slate-200">
+            <input type="number" id="autoRecordDuration" min="1" max="3600" value="10"
+              class="w-14 text-sm font-semibold text-slate-800 focus:outline-none bg-transparent text-center"
+              title="Durasi (detik)">
+            <span class="text-xs text-slate-500 font-medium">detik</span>
+          </div>
+          <button id="startAutoRecord"
+            class="transition-smooth bg-purple-600 hover:bg-purple-700 text-white font-semibold py-1.5 px-3 rounded-lg text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">
+            <i class="fas fa-play text-[10px]"></i> Start
+          </button>
+          <button id="stopAutoRecord" disabled
+            class="transition-smooth bg-red-500 hover:bg-red-600 text-white font-semibold py-1.5 px-3 rounded-lg text-xs flex items-center gap-1.5 shadow-sm disabled:opacity-40 disabled:cursor-not-allowed">
+            <i class="fas fa-stop text-[10px]"></i> Stop
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Result area -->
+    <div class="mb-3">
+      <div class="flex items-center justify-between mb-2">
+        <h3 class="text-sm font-bold text-slate-700 flex items-center gap-2">
+          <i class="fas fa-images text-indigo-500"></i>
+          Hasil Capture & Recording
+        </h3>
+        <button id="clearResults"
+          class="text-xs text-slate-500 hover:text-red-600 font-medium transition-smooth flex items-center gap-1">
+          <i class="fas fa-trash-alt text-[10px]"></i> Bersihkan
+        </button>
+      </div>
+      <div id="result"
+        class="border-2 border-dashed border-slate-300 rounded-xl p-4 min-h-[140px] flex flex-wrap gap-3 items-start justify-start bg-slate-50 transition-smooth overflow-auto custom-scrollbar max-h-96">
+        <div class="text-slate-400 text-sm flex flex-col items-center justify-center gap-2 w-full py-8">
+          <i class="fas fa-photo-film text-3xl opacity-40"></i>
+          <span class="text-center">Foto dan video yang diambil akan muncul di sini</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div
+      class="flex flex-col sm:flex-row items-center justify-between gap-2 pt-4 border-t border-slate-200 text-xs text-slate-400">
+      <p class="flex items-center gap-1.5">
+        <i class="fas fa-shield-alt text-indigo-400"></i>
+        <span>Semua data diproses di browser Anda — tidak ada upload</span>
+      </p>
+      <p class="flex items-center gap-1.5">
+        <i class="fas fa-code text-indigo-400"></i>
+        <span>Universal Camera SDK</span>
+      </p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { UniversalCamera } from '/dist/index.js';
+
+    const camera = new UniversalCamera();
+    const video = document.getElementById('preview');
+    const startBtn = document.getElementById('start');
+    const captureBtn = document.getElementById('capture');
+    const recordBtn = document.getElementById('record');
+    const stopRecBtn = document.getElementById('stop-recording');
+    const stopBtn = document.getElementById('stop');
+    const resultDiv = document.getElementById('result');
+    const recIndicator = document.getElementById('recIndicator');
+    const timerIndicator = document.getElementById('timerIndicator');
+    const timerText = document.getElementById('timerText');
+    const placeholderOverlay = document.getElementById('placeholderOverlay');
+    const statusBadge = document.getElementById('statusBadge');
+    const statusText = document.getElementById('statusText');
+    const autoCaptureIntervalInput = document.getElementById('autoCaptureInterval');
+    const autoRecordDurationInput = document.getElementById('autoRecordDuration');
+
+    let isRecording = false;
+    let autoCaptureTimer = null;
+    let autoRecordTimer = null;
+    let timerInterval = null;
+    let recordingStartTime = null;
+
+    // Helpers
+    function clearPlaceholder() {
+      if (resultDiv.querySelector('.text-slate-400')) resultDiv.innerHTML = '';
+    }
+
+    function updateStatus(isOn) {
+      if (!statusBadge) return;
+      statusBadge.classList.remove('hidden');
+      if (isOn) {
+        statusBadge.className = 'hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-green-100 text-green-700 text-xs font-medium';
+        statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span><span>Kamera Aktif</span>';
+      } else {
+        statusBadge.className = 'hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 text-xs font-medium';
+        statusBadge.innerHTML = '<span class="w-2 h-2 rounded-full bg-slate-400"></span><span>Kamera Off</span>';
+      }
+    }
+
+    function formatTime(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function startTimer() {
+      recordingStartTime = Date.now();
+      timerIndicator.classList.remove('hidden');
+      timerIndicator.classList.add('flex');
+      timerInterval = setInterval(() => {
+        timerText.textContent = formatTime(Date.now() - recordingStartTime);
+      }, 200);
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      timerIndicator.classList.add('hidden');
+      timerIndicator.classList.remove('flex');
+      timerText.textContent = '00:00';
+    }
+
+    function addMediaThumb(url, type) {
+      clearPlaceholder();
+      const wrapper = document.createElement('div');
+      wrapper.className = 'relative group inline-block media-item';
+
+      if (type === 'image') {
+        const img = document.createElement('img');
+        img.src = url;
+        img.className = 'h-20 sm:h-24 w-auto rounded-lg shadow-md border border-slate-200 object-cover hover:scale-105 transition-smooth cursor-pointer';
+        img.alt = 'Captured photo';
+        wrapper.appendChild(img);
+      } else {
+        const vid = document.createElement('video');
+        vid.src = url;
+        vid.controls = true;
+        vid.playsInline = true;
+        vid.className = 'h-20 sm:h-24 w-auto rounded-lg shadow-md border border-slate-200 object-cover bg-black';
+        wrapper.appendChild(vid);
+      }
+
+      const dl = document.createElement('a');
+      dl.href = url;
+      dl.download = `${type}-${Date.now()}.${type === 'image' ? 'jpg' : 'webm'}`;
+      dl.className = 'absolute bottom-1 right-1 bg-black/70 hover:bg-black text-white p-1.5 rounded-full text-xs opacity-0 group-hover:opacity-100 transition-smooth';
+      dl.innerHTML = '<i class="fas fa-download text-[10px]"></i>';
+      dl.title = 'Download';
+
+      wrapper.appendChild(dl);
+      resultDiv.appendChild(wrapper);
+      resultDiv.scrollLeft = resultDiv.scrollWidth;
+    }
+
+    // Start camera
+    async function startCamera() {
+      try {
+        await camera.start({ facingMode: 'user', width: 1920, height: 1080 }, video);
+        startBtn.disabled = true;
+        captureBtn.disabled = false;
+        recordBtn.disabled = false;
+        stopBtn.disabled = false;
+        stopRecBtn.disabled = true;
+        placeholderOverlay.classList.add('hidden');
+        updateStatus(true);
+      } catch (err) {
+        alert('Tidak dapat mengakses kamera: ' + err.message);
+        console.error('Camera error:', err);
+      }
+    }
+
+    // Stop camera
+    function stopCamera() {
+      camera.destroy();
+      stopAutoCapture();
+      stopAutoRecord();
+      startBtn.disabled = false;
+      captureBtn.disabled = true;
+      recordBtn.disabled = true;
+      stopBtn.disabled = true;
+      stopRecBtn.disabled = true;
+      isRecording = false;
+      recIndicator.classList.add('hidden');
+      recIndicator.classList.remove('flex');
+      recordBtn.classList.remove('recording-active');
+      placeholderOverlay.classList.remove('hidden');
+      stopTimer();
+      updateStatus(false);
+    }
+
+    // Capture photo
+    async function capturePhoto() {
+      try {
+        const blob = await camera.capture({ type: 'image/jpeg', quality: 0.95 });
+        addMediaThumb(URL.createObjectURL(blob), 'image');
+      } catch (error) {
+        console.error(error);
+        alert(error instanceof Error ? error.message : 'Capture gagal.');
+      }
+    }
+
+    // Start recording
+    function startRecording() {
+      if (camera.getRecordingState() !== 'inactive') {
+        alert('Sedang merekam.');
+        return;
+      }
+      camera.startRecording({ videoBitsPerSecond: 2_500_000 });
+      isRecording = true;
+      recIndicator.classList.remove('hidden');
+      recIndicator.classList.add('flex');
+      recordBtn.classList.add('recording-active');
+      recordBtn.disabled = true;
+      stopRecBtn.disabled = false;
+      startTimer();
+    }
+
+    // Stop recording
+    async function stopRecording() {
+      if (camera.getRecordingState() !== 'recording') {
+        recIndicator.classList.add('hidden');
+        recIndicator.classList.remove('flex');
+        recordBtn.classList.remove('recording-active');
+        recordBtn.disabled = false;
+        stopRecBtn.disabled = true;
+        isRecording = false;
+        stopTimer();
+        return;
+      }
+      try {
+        const blob = await camera.stopRecording();
+        addMediaThumb(URL.createObjectURL(blob), 'video');
+      } catch (error) {
+        console.error(error);
+      }
+      isRecording = false;
+      recIndicator.classList.add('hidden');
+      recIndicator.classList.remove('flex');
+      recordBtn.classList.remove('recording-active');
+      recordBtn.disabled = false;
+      stopRecBtn.disabled = true;
+      stopTimer();
+    }
+
+    // Auto Capture
+    function startAutoCapture() {
+      if (!camera.getStream()) {
+        alert('Mulai kamera terlebih dahulu.');
+        return;
+      }
+      const interval = parseInt(autoCaptureIntervalInput.value, 10) * 1000;
+      if (isNaN(interval) || interval < 1000) {
+        alert('Interval tidak valid (minimum 1 detik).');
+        return;
+      }
+      autoCaptureTimer = setInterval(() => {
+        if (camera.getStream()) capturePhoto().catch(console.error);
+      }, interval);
+      document.getElementById('startAutoCapture').disabled = true;
+      document.getElementById('stopAutoCapture').disabled = false;
+      autoCaptureIntervalInput.disabled = true;
+    }
+
+    function stopAutoCapture() {
+      if (autoCaptureTimer) {
+        clearInterval(autoCaptureTimer);
+        autoCaptureTimer = null;
+      }
+      document.getElementById('startAutoCapture').disabled = false;
+      document.getElementById('stopAutoCapture').disabled = true;
+      autoCaptureIntervalInput.disabled = false;
+    }
+
+    // Auto Record
+    async function startAutoRecord() {
+      if (!camera.getStream()) {
+        alert('Mulai kamera terlebih dahulu.');
+        return;
+      }
+      if (camera.getRecordingState() !== 'inactive') {
+        alert('Sedang merekam.');
+        return;
+      }
+      const duration = parseInt(autoRecordDurationInput.value, 10) * 1000;
+      if (isNaN(duration) || duration < 1000) {
+        alert('Durasi tidak valid (minimum 1 detik).');
+        return;
+      }
+      camera.startRecording({ videoBitsPerSecond: 2_500_000 });
+      isRecording = true;
+      recIndicator.classList.remove('hidden');
+      recIndicator.classList.add('flex');
+      recordBtn.classList.add('recording-active');
+      recordBtn.disabled = true;
+      stopRecBtn.disabled = false;
+      startTimer();
+
+      document.getElementById('startAutoRecord').disabled = true;
+      document.getElementById('stopAutoRecord').disabled = false;
+      autoRecordDurationInput.disabled = true;
+
+      autoRecordTimer = setTimeout(async () => {
+        if (camera.getRecordingState() === 'recording') {
+          try {
+            const blob = await camera.stopRecording();
+            addMediaThumb(URL.createObjectURL(blob), 'video');
+          } catch (error) {
+            console.error(error);
+          }
+        }
+        isRecording = false;
+        recIndicator.classList.add('hidden');
+        recIndicator.classList.remove('flex');
+        recordBtn.classList.remove('recording-active');
+        recordBtn.disabled = false;
+        stopRecBtn.disabled = true;
+        stopTimer();
+        stopAutoRecord();
+      }, duration);
+    }
+
+    function stopAutoRecord() {
+      if (autoRecordTimer) {
+        clearTimeout(autoRecordTimer);
+        autoRecordTimer = null;
+      }
+      if (camera.getRecordingState() === 'recording') {
+        camera.stopRecording().catch(console.error);
+      }
+      isRecording = false;
+      recIndicator.classList.add('hidden');
+      recIndicator.classList.remove('flex');
+      recordBtn.classList.remove('recording-active');
+      recordBtn.disabled = false;
+      stopRecBtn.disabled = true;
+      stopTimer();
+      document.getElementById('startAutoRecord').disabled = false;
+      document.getElementById('stopAutoRecord').disabled = true;
+      autoRecordDurationInput.disabled = false;
+    }
+
+    // Clear results
+    document.getElementById('clearResults').addEventListener('click', () => {
+      resultDiv.innerHTML = `
+        <div class="text-slate-400 text-sm flex flex-col items-center justify-center gap-2 w-full py-8">
+          <i class="fas fa-photo-film text-3xl opacity-40"></i>
+          <span class="text-center">Foto dan video yang diambil akan muncul di sini</span>
+        </div>`;
+    });
+
+    // Event listeners
+    startBtn.addEventListener('click', startCamera);
+    stopBtn.addEventListener('click', stopCamera);
+    captureBtn.addEventListener('click', capturePhoto);
+    recordBtn.addEventListener('click', startRecording);
+    stopRecBtn.addEventListener('click', stopRecording);
+    document.getElementById('startAutoCapture').addEventListener('click', startAutoCapture);
+    document.getElementById('stopAutoCapture').addEventListener('click', stopAutoCapture);
+    document.getElementById('startAutoRecord').addEventListener('click', startAutoRecord);
+    document.getElementById('stopAutoRecord').addEventListener('click', stopAutoRecord);
+
+    // Cleanup
+    window.addEventListener('beforeunload', () => {
+      if (camera.getRecordingState() !== 'inactive') camera.stopRecording().catch(() => { });
+      camera.destroy();
+    });
+  </script>
+</body>
+
+</html>
